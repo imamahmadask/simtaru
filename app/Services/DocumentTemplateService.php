@@ -116,7 +116,7 @@ class DocumentTemplateService
             foreach ($data as $key => $value) {
                 // Pastikan nilai bukan null agar tidak error di PHPWord
                 $cleanValue = $value !== null ? (string) $value : '';
-                $templateProcessor->setValue($key, $cleanValue);
+                $templateProcessor->setValue($key, $this->escapeXml($cleanValue));
             }
 
             // Sisipkan gambar otomatis jika imageBlocks diberikan
@@ -130,8 +130,8 @@ class DocumentTemplateService
                     $templateProcessor->cloneRow('x', count($koordinatList));
                     foreach ($koordinatList as $i => $point) {
                         $row = $i + 1;
-                        $templateProcessor->setValue("x#{$row}", $point['x'] ?? '-');
-                        $templateProcessor->setValue("y#{$row}", $point['y'] ?? '-');
+                        $templateProcessor->setValue("x#{$row}", $this->escapeXml((string) ($point['x'] ?? '-')));
+                        $templateProcessor->setValue("y#{$row}", $this->escapeXml((string) ($point['y'] ?? '-')));
                     }
                 } else {
                     $templateProcessor->cloneRow('x', 1);
@@ -215,7 +215,7 @@ class DocumentTemplateService
             }
 
             if (empty($resolvedPaths)) {
-                $templateProcessor->setValue($placeholder, $emptyText);
+                $templateProcessor->setValue($placeholder, $this->escapeXml((string) $emptyText));
                 continue;
             }
 
@@ -308,6 +308,15 @@ class DocumentTemplateService
         }
 
         return $fullPath;
+    }
+
+    /**
+     * Escape karakter khusus XML (&, <, >, ", ') agar file .docx tidak rusak
+     * saat nilai mengandung karakter seperti "80A & 80B".
+     */
+    protected function escapeXml(string $value): string
+    {
+        return htmlspecialchars($value, ENT_XML1 | ENT_QUOTES, 'UTF-8', false);
     }
 
     /**
