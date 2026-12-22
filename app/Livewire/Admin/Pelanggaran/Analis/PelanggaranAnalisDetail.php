@@ -181,6 +181,27 @@ class PelanggaranAnalisDetail extends Component
         $this->upload_expert_dokumen = array_values($this->upload_expert_dokumen);
     }
 
+    public function removeExistingDokumenSanksi(string $column): void
+    {
+        if (!in_array(Auth::user()?->role, ['superadmin', 'admin-pelanggaran'], true)) {
+            abort(403);
+        }
+
+        $meta = Pelanggaran::dokumenSanksiMetaByColumn($column);
+        if (!$meta) {
+            abort(422, 'Kolom dokumen sanksi tidak valid.');
+        }
+
+        $this->pelanggaran->deleteDokumenSanksi($column);
+        $this->pelanggaran->refresh();
+        $this->tindak_lanjut = $this->pelanggaran->tindak_lanjut;
+
+        $this->dispatch('toast', [
+            'type' => 'success',
+            'message' => "Dokumen {$meta['label']} berhasil dihapus.",
+        ]);
+    }
+
     public function storeAnalisa()
     {
         $skorData = null;
@@ -221,18 +242,13 @@ class PelanggaranAnalisDetail extends Component
             );
 
             // Kompilasi nama sanksi administratif dari dokumen yang diunggah / telah ada
-            $sanksiTerunggah = [];
-            if ($this->upload_sp1 || $this->pelanggaran->file_sp1) $sanksiTerunggah[] = 'Surat Peringatan I';
-            if ($this->upload_sp2 || $this->pelanggaran->file_sp2) $sanksiTerunggah[] = 'Surat Peringatan II';
-            if ($this->upload_sp3 || $this->pelanggaran->file_sp3) $sanksiTerunggah[] = 'Surat Peringatan III';
-            if ($this->upload_pernyataan || $this->pelanggaran->file_pernyataan) $sanksiTerunggah[] = 'Surat Pernyataan';
-            if ($this->upload_sosialisasi || $this->pelanggaran->file_sosialisasi) $sanksiTerunggah[] = 'Pembinaan/Sosialisasi';
-            if ($this->upload_pelimpahan_polpp || $this->pelanggaran->file_pelimpahan_polpp) $sanksiTerunggah[] = 'Pelimpahan PPNS / Penertiban Bangunan';
-            if ($this->upload_sk_sanksi_pemberhentian || $this->pelanggaran->file_sk_sanksi_pemberhentian) $sanksiTerunggah[] = 'Penghentian Sementara Kegiatan';
-            if ($this->upload_pembatalan_kkpr || $this->pelanggaran->file_pembatalan_kkpr) $sanksiTerunggah[] = 'Pembatalan & Pencabutan KKPR';
-            if ($this->upload_pembongkaran_bangunan || $this->pelanggaran->file_pembongkaran_bangunan) $sanksiTerunggah[] = 'Pembongkaran Bangunan';
-
-            $this->tindak_lanjut = count($sanksiTerunggah) > 0 ? implode(', ', $sanksiTerunggah) : 'Menunggu Unggahan Dokumen Sanksi';
+            $pendingColumns = [];
+            foreach (Pelanggaran::DOKUMEN_SANKSI_MAP as $meta) {
+                if ($this->{$meta['prop']}) {
+                    $pendingColumns[] = $meta['col'];
+                }
+            }
+            $this->tindak_lanjut = $this->pelanggaran->compileTindakLanjutFromDokumen($pendingColumns, $this->temuan_pelanggaran);
         } else {
             $this->validate([
                 'temuan_pelanggaran' => 'required',

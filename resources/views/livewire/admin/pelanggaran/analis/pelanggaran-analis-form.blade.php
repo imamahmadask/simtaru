@@ -860,9 +860,20 @@
                                                                 <span class="fw-semibold small">{{ $doc['label'] }}</span>
                                                             </div>
                                                             @if ($existing)
-                                                                <a href="{{ Storage::url($existing) }}" target="_blank" class="badge bg-label-success flex-shrink-0">
-                                                                    <i class="bx bx-show"></i> Lihat
-                                                                </a>
+                                                                <div class="d-flex align-items-center gap-1 flex-shrink-0">
+                                                                    <a href="{{ Storage::url($existing) }}" target="_blank" class="badge bg-label-success">
+                                                                        <i class="bx bx-show"></i> Lihat
+                                                                    </a>
+                                                                    <button type="button"
+                                                                        class="btn btn-xs btn-icon btn-outline-danger"
+                                                                        wire:click="removeExistingDokumenSanksi('{{ $doc['col'] }}')"
+                                                                        wire:confirm="Hapus dokumen {{ $doc['label'] }}? File yang dihapus tidak dapat dikembalikan."
+                                                                        wire:loading.attr="disabled"
+                                                                        wire:target="removeExistingDokumenSanksi('{{ $doc['col'] }}')"
+                                                                        title="Hapus Dokumen">
+                                                                        <i class="bx bx-trash"></i>
+                                                                    </button>
+                                                                </div>
                                                             @endif
                                                         </div>
                                                         <input type="file" wire:model="{{ $doc['prop'] }}" accept=".pdf,.jpg,.jpeg,.png"
@@ -871,8 +882,18 @@
                                                             <i class="bx bx-loader-alt bx-spin"></i> Mengunggah...
                                                         </div>
                                                         @if ($temp)
-                                                            <div class="small text-success mt-1 text-truncate">
-                                                                <i class="bx bx-check"></i> {{ $temp->getClientOriginalName() }}
+                                                            <div class="d-flex align-items-center justify-content-between gap-2 small text-success mt-1">
+                                                                <span class="text-truncate">
+                                                                    <i class="bx bx-check"></i> {{ $temp->getClientOriginalName() }}
+                                                                </span>
+                                                                <button type="button"
+                                                                    class="btn btn-xs btn-icon btn-outline-secondary flex-shrink-0"
+                                                                    wire:click="removeTempDokumenSanksi('{{ $doc['prop'] }}')"
+                                                                    wire:loading.attr="disabled"
+                                                                    wire:target="removeTempDokumenSanksi('{{ $doc['prop'] }}')"
+                                                                    title="Batalkan pilihan file">
+                                                                    <i class="bx bx-x"></i>
+                                                                </button>
                                                             </div>
                                                         @endif
                                                         @error($doc['prop'])
@@ -1135,6 +1156,44 @@
         if (el) {
             el.scrollIntoView({ behavior: 'smooth', block: 'start' });
         }
+    });
+
+    $wire.on('toast', (event) => {
+        const payload = Array.isArray(event) ? (event[0] || {}) : (event || {});
+        const type = payload.type === 'error' ? 'error' : 'success';
+        const message = payload.message || 'Berhasil!';
+
+        const toastEl = document.createElement('div');
+        toastEl.className = `bs-toast toast align-items-center text-white bg-${type === 'error' ? 'danger' : 'success'} fade show position-fixed top-0 end-0 m-3`;
+        toastEl.style.zIndex = 9999;
+        toastEl.setAttribute('role', 'alert');
+
+        const wrapper = document.createElement('div');
+        wrapper.className = 'd-flex';
+
+        const body = document.createElement('div');
+        body.className = 'toast-body';
+
+        const title = document.createElement('strong');
+        title.textContent = type === 'success' ? 'Berhasil!' : 'Gagal!';
+        body.appendChild(title);
+        body.appendChild(document.createElement('br'));
+        body.appendChild(document.createTextNode(message));
+
+        const closeBtn = document.createElement('button');
+        closeBtn.type = 'button';
+        closeBtn.className = 'btn-close btn-close-white me-2 m-auto';
+        closeBtn.setAttribute('data-bs-dismiss', 'toast');
+        closeBtn.setAttribute('aria-label', 'Close');
+
+        wrapper.appendChild(body);
+        wrapper.appendChild(closeBtn);
+        toastEl.appendChild(wrapper);
+        document.body.appendChild(toastEl);
+
+        const toast = new bootstrap.Toast(toastEl, { delay: 4000 });
+        toast.show();
+        toastEl.addEventListener('hidden.bs.toast', () => toastEl.remove());
     });
 </script>
 @endscript

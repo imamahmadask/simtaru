@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\Storage;
 
 class Pelanggaran extends Model
 {
@@ -104,6 +105,137 @@ class Pelanggaran extends Model
     public const BOBOT_B = 0.35;
     public const BOBOT_C = 0.15;
     public const BOBOT_D = 0.10;
+
+    public const DOKUMEN_SANKSI_MAP = [
+        'sp1' => [
+            'prop' => 'upload_sp1',
+            'col' => 'file_sp1',
+            'label' => 'Surat Peringatan I',
+            'tindak_lanjut' => 'Surat Peringatan I',
+            'icon' => 'bx-error',
+        ],
+        'sp2' => [
+            'prop' => 'upload_sp2',
+            'col' => 'file_sp2',
+            'label' => 'Surat Peringatan II',
+            'tindak_lanjut' => 'Surat Peringatan II',
+            'icon' => 'bx-error',
+        ],
+        'sp3' => [
+            'prop' => 'upload_sp3',
+            'col' => 'file_sp3',
+            'label' => 'Surat Peringatan III',
+            'tindak_lanjut' => 'Surat Peringatan III',
+            'icon' => 'bx-error',
+        ],
+        'pernyataan' => [
+            'prop' => 'upload_pernyataan',
+            'col' => 'file_pernyataan',
+            'label' => 'Surat Pernyataan',
+            'tindak_lanjut' => 'Surat Pernyataan',
+            'icon' => 'bx-pen',
+        ],
+        'sosialisasi' => [
+            'prop' => 'upload_sosialisasi',
+            'col' => 'file_sosialisasi',
+            'label' => 'Pembinaan / Sosialisasi',
+            'tindak_lanjut' => 'Pembinaan/Sosialisasi',
+            'icon' => 'bx-chalkboard',
+        ],
+        'pelimpahan' => [
+            'prop' => 'upload_pelimpahan_polpp',
+            'col' => 'file_pelimpahan_polpp',
+            'label' => 'Pelimpahan PPNS dan Penertiban Bangunan',
+            'tindak_lanjut' => 'Pelimpahan PPNS / Penertiban Bangunan',
+            'icon' => 'bx-transfer',
+        ],
+        'penghentian' => [
+            'prop' => 'upload_sk_sanksi_pemberhentian',
+            'col' => 'file_sk_sanksi_pemberhentian',
+            'label' => 'Penghentian Sementara Kegiatan',
+            'tindak_lanjut' => 'Penghentian Sementara Kegiatan',
+            'icon' => 'bx-stop-circle',
+        ],
+        'pembatalan' => [
+            'prop' => 'upload_pembatalan_kkpr',
+            'col' => 'file_pembatalan_kkpr',
+            'label' => 'Pembatalan dan Pencabutan KKPR',
+            'tindak_lanjut' => 'Pembatalan & Pencabutan KKPR',
+            'icon' => 'bx-x-circle',
+        ],
+        'pembongkaran' => [
+            'prop' => 'upload_pembongkaran_bangunan',
+            'col' => 'file_pembongkaran_bangunan',
+            'label' => 'Pembongkaran Bangunan',
+            'tindak_lanjut' => 'Pembongkaran Bangunan',
+            'icon' => 'bx-building',
+        ],
+    ];
+
+    public static function dokumenSanksiMetaByColumn(string $column): ?array
+    {
+        foreach (self::DOKUMEN_SANKSI_MAP as $meta) {
+            if ($meta['col'] === $column) {
+                return $meta;
+            }
+        }
+
+        return null;
+    }
+
+    public static function dokumenSanksiMetaByProperty(string $property): ?array
+    {
+        foreach (self::DOKUMEN_SANKSI_MAP as $meta) {
+            if ($meta['prop'] === $property) {
+                return $meta;
+            }
+        }
+
+        return null;
+    }
+
+    public static function allowedDokumenSanksiColumns(): array
+    {
+        return array_column(self::DOKUMEN_SANKSI_MAP, 'col');
+    }
+
+    public function compileTindakLanjutFromDokumen(array $pendingColumns = [], ?string $temuanOverride = null): ?string
+    {
+        $temuan = $temuanOverride ?? $this->temuan_pelanggaran;
+        if ($temuan !== 'Ada Pelanggaran') {
+            return null;
+        }
+
+        $sanksiTerunggah = [];
+        foreach (self::DOKUMEN_SANKSI_MAP as $meta) {
+            $col = $meta['col'];
+            if (in_array($col, $pendingColumns, true) || !empty($this->{$col})) {
+                $sanksiTerunggah[] = $meta['tindak_lanjut'];
+            }
+        }
+
+        return count($sanksiTerunggah) > 0
+            ? implode(', ', $sanksiTerunggah)
+            : 'Menunggu Unggahan Dokumen Sanksi';
+    }
+
+    public function deleteDokumenSanksi(string $column, ?string $temuanOverride = null): bool
+    {
+        if (!self::dokumenSanksiMetaByColumn($column)) {
+            return false;
+        }
+
+        $path = $this->{$column};
+        if ($path && Storage::disk('public')->exists($path)) {
+            Storage::disk('public')->delete($path);
+        }
+
+        $this->{$column} = null;
+        $this->tindak_lanjut = $this->compileTindakLanjutFromDokumen([], $temuanOverride);
+        $this->save();
+
+        return true;
+    }
 
     public const INDIKASI_MAP = [
         'tidak_menaati_rtr' => [

@@ -433,6 +433,17 @@
                                             class="btn btn-primary btn-sm flex-shrink-0 d-flex align-items-center" title="Lihat Dokumen Terupload">
                                             <i class="bx bx-show"></i>
                                         </a>
+                                        @if (\App\Models\Pelanggaran::dokumenSanksiMetaByColumn($tpl['file']))
+                                            <button type="button"
+                                                wire:click="removeExistingDokumenSanksi('{{ $tpl['file'] }}')"
+                                                wire:confirm="Hapus dokumen {{ $tpl['label'] }}? File yang dihapus tidak dapat dikembalikan."
+                                                wire:loading.attr="disabled"
+                                                wire:target="removeExistingDokumenSanksi('{{ $tpl['file'] }}')"
+                                                class="btn btn-danger btn-sm flex-shrink-0 d-flex align-items-center"
+                                                title="Hapus Dokumen Terupload">
+                                                <i class="bx bx-trash"></i>
+                                            </button>
+                                        @endif
                                     @endif
                                 </div>
                             </div>
@@ -505,6 +516,17 @@
                                             class="btn btn-primary btn-sm flex-shrink-0 d-flex align-items-center" title="Lihat Dokumen Terupload">
                                             <i class="bx bx-show"></i>
                                         </a>
+                                        @if (\App\Models\Pelanggaran::dokumenSanksiMetaByColumn($tpl['file']))
+                                            <button type="button"
+                                                wire:click="removeExistingDokumenSanksi('{{ $tpl['file'] }}')"
+                                                wire:confirm="Hapus dokumen {{ $tpl['label'] }}? File yang dihapus tidak dapat dikembalikan."
+                                                wire:loading.attr="disabled"
+                                                wire:target="removeExistingDokumenSanksi('{{ $tpl['file'] }}')"
+                                                class="btn btn-danger btn-sm flex-shrink-0 d-flex align-items-center"
+                                                title="Hapus Dokumen Terupload">
+                                                <i class="bx bx-trash"></i>
+                                            </button>
+                                        @endif
                                     @endif
                                 </div>
                             </div>
@@ -512,6 +534,45 @@
                     </div>
                 </div>
             </div>
+
+            @php
+                $dokumenSanksiLanjutan = collect([
+                    ['label' => 'Pembatalan dan Pencabutan KKPR', 'file' => 'file_pembatalan_kkpr'],
+                    ['label' => 'Pembongkaran Bangunan', 'file' => 'file_pembongkaran_bangunan'],
+                ])->filter(fn ($item) => !empty($pelanggaran->{$item['file']}));
+            @endphp
+            @if ($dokumenSanksiLanjutan->isNotEmpty())
+                <div class="card mt-3">
+                    <div class="card-header">
+                        <h5 class="mb-0">Dokumen Sanksi Administratif Lainnya</h5>
+                    </div>
+                    <div class="card-body">
+                        <div class="row g-2 mt-1">
+                            @foreach ($dokumenSanksiLanjutan as $dok)
+                                <div class="col-12 col-sm-6 col-md-4" wire:key="detail-sanksi-{{ $dok['file'] }}">
+                                    <div class="btn-group w-100">
+                                        <a href="{{ Storage::url($pelanggaran->{$dok['file']}) }}" target="_blank"
+                                            class="btn btn-outline-primary btn-sm flex-grow-1 pa-tpl-btn d-flex align-items-center justify-content-center gap-1"
+                                            title="Lihat Dokumen Terupload">
+                                            <i class="bx bx-show flex-shrink-0"></i>
+                                            <span>{{ $dok['label'] }}</span>
+                                        </a>
+                                        <button type="button"
+                                            wire:click="removeExistingDokumenSanksi('{{ $dok['file'] }}')"
+                                            wire:confirm="Hapus dokumen {{ $dok['label'] }}? File yang dihapus tidak dapat dikembalikan."
+                                            wire:loading.attr="disabled"
+                                            wire:target="removeExistingDokumenSanksi('{{ $dok['file'] }}')"
+                                            class="btn btn-danger btn-sm flex-shrink-0 d-flex align-items-center"
+                                            title="Hapus Dokumen Terupload">
+                                            <i class="bx bx-trash"></i>
+                                        </button>
+                                    </div>
+                                </div>
+                            @endforeach
+                        </div>
+                    </div>
+                </div>
+            @endif
         </div>
     </div>
 
